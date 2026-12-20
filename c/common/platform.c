@@ -6,6 +6,10 @@
 
 #include "platform.h"
 
+#if defined(__cplusplus) || defined(c_plusplus)
+extern "C" {
+#endif
+
 /* Default brotli_alloc_func */
 void* BrotliDefaultAllocFunc(void* opaque, size_t size) {
   BROTLI_UNUSED(opaque);
@@ -17,3 +21,7 @@ void BrotliDefaultFreeFunc(void* opaque, void* address) {
   BROTLI_UNUSED(opaque);
   free(address);
 }
+
+#if defined(__cplusplus) || defined(c_plusplus)
+}  /* extern "C" */
+#endif

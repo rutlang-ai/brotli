@@ -1225,11 +1225,24 @@ static size_t WriteMetadataHeader(
 
 size_t BrotliEncoderMaxCompressedSize(size_t input_size) {
   /* [window bits / empty metadata] + N * [uncompressed] + [last empty] */
+  if (input_size == 0) return 2;
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  size_t num_large_blocks = input_size >> 14;
+  size_t scaled_blocks = 0;
+  size_t overhead = 0;
+  size_t result = 0;
+  if (!brotli_safe::checked_mul_size(num_large_blocks, 4u, &scaled_blocks) ||
+      !brotli_safe::checked_add_size(scaled_blocks, 6u, &overhead) ||
+      !brotli_safe::checked_add_size(input_size, overhead, &result)) {
+    return 0;
+  }
+  return result;
+#else
   size_t num_large_blocks = input_size >> 14;
   size_t overhead = 2 + (4 * num_large_blocks) + 3 + 1;
   size_t result = input_size + overhead;
-  if (input_size == 0) return 2;
   return (result < input_size) ? 0 : result;
+#endif
 }
 
 /* Wraps data to uncompressed brotli stream with minimal window size.
@@ -1273,6 +1286,12 @@ BROTLI_BOOL BrotliEncoderCompress(
     const uint8_t input_buffer[BROTLI_ARRAY_PARAM(input_size)],
     size_t* encoded_size,
     uint8_t encoded_buffer[BROTLI_ARRAY_PARAM(*encoded_size)]) {
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  if (!encoded_size || (*encoded_size > 0 && !encoded_buffer) ||
+      (input_size > 0 && !input_buffer)) {
+    return BROTLI_FALSE;
+  }
+#endif
   BrotliEncoderState* s;
   size_t out_size = *encoded_size;
   const uint8_t* input_start = input_buffer;
@@ -1610,6 +1629,11 @@ BROTLI_BOOL BrotliEncoderCompressStream(
     BrotliEncoderState* s, BrotliEncoderOperation op, size_t* available_in,
     const uint8_t** next_in, size_t* available_out, uint8_t** next_out,
     size_t* total_out) {
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  if (!s || !available_in || !available_out) return BROTLI_FALSE;
+  if (*available_in > 0 && (!next_in || !*next_in)) return BROTLI_FALSE;
+  if (*available_out > 0 && (!next_out || !*next_out)) return BROTLI_FALSE;
+#endif
   if (!EnsureInitialized(s)) return BROTLI_FALSE;
 
   /* Unfinished metadata block; check requirements. */

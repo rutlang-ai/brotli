@@ -11,6 +11,10 @@
 #include <brotli/shared_dictionary.h>
 #include "memory.h"
 
+#if defined(__cplusplus) || defined(c_plusplus)
+extern "C" {
+#endif
+
 /* "Fat" prepared dictionary, could be cooked outside of C implementation,
  * e.g. on Java side. LZ77 data is copied inside PreparedDictionary struct. */
 static const uint32_t kPreparedDictionaryMagic = 0xDEBCEDE0;
@@ -67,5 +71,9 @@ typedef struct CompoundDictionary {
 
 BROTLI_INTERNAL BROTLI_BOOL AttachPreparedDictionary(
     CompoundDictionary* compound, const PreparedDictionary* dictionary);
+
+#if defined(__cplusplus) || defined(c_plusplus)
+}  /* extern "C" */
+#endif
 
 #endif /* BROTLI_ENC_PREPARED_DICTIONARY */

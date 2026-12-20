@@ -10,6 +10,7 @@
 #include "../common/context.h"
 #include "../common/dictionary.h"
 #include "../common/platform.h"
+#include "../common/safecpp_brotli.h"
 #include "../common/shared_dictionary_internal.h"
 #include "../common/transform.h"
 #include "../common/version.h"
@@ -2383,6 +2384,12 @@ BrotliDecoderResult BrotliDecoderDecompress(
     const uint8_t encoded_buffer[BROTLI_ARRAY_PARAM(encoded_size)],
     size_t* decoded_size,
     uint8_t decoded_buffer[BROTLI_ARRAY_PARAM(*decoded_size)]) {
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  if (!decoded_size || (encoded_size > 0 && !encoded_buffer) ||
+      (*decoded_size > 0 && !decoded_buffer)) {
+    return BROTLI_DECODER_RESULT_ERROR;
+  }
+#endif
   BrotliDecoderState s;
   BrotliDecoderResult result;
   size_t total_out = 0;
@@ -2417,6 +2424,14 @@ BrotliDecoderResult BrotliDecoderDecompress(
 BrotliDecoderResult BrotliDecoderDecompressStream(
     BrotliDecoderState* s, size_t* available_in, const uint8_t** next_in,
     size_t* available_out, uint8_t** next_out, size_t* total_out) {
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  if (!s || !available_in || !available_out) {
+    return BROTLI_DECODER_RESULT_ERROR;
+  }
+  if (*available_in > 0 && (!next_in || !*next_in)) {
+    return BROTLI_DECODER_RESULT_ERROR;
+  }
+#endif
   BrotliDecoderErrorCode result = BROTLI_DECODER_SUCCESS;
   BrotliBitReader* br = &s->br;
   size_t input_size = *available_in;

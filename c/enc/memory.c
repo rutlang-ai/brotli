@@ -43,6 +43,21 @@ void BrotliInitMemoryManager(
 #endif  /* BROTLI_ENCODER_EXIT_ON_OOM */
 }
 
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+void* BrotliAllocateArray(MemoryManager* m, size_t count, size_t elem_size) {
+  size_t total_bytes = 0;
+  if (!brotli_safe::checked_mul_size(count, elem_size, &total_bytes)) {
+#if !defined(BROTLI_ENCODER_EXIT_ON_OOM)
+    m->is_oom = BROTLI_TRUE;
+    return NULL;
+#else
+    exit(EXIT_FAILURE);
+#endif
+  }
+  return BrotliAllocate(m, total_bytes);
+}
+#endif
+
 #if defined(BROTLI_ENCODER_EXIT_ON_OOM)
 
 void* BrotliAllocate(MemoryManager* m, size_t n) {
@@ -122,7 +137,15 @@ static void CollectGarbagePointers(MemoryManager* m) {
   }
 
   if (m->new_allocated != 0) {
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+    size_t next_perm = 0;
+    if (!brotli_safe::checked_add_size(m->perm_allocated, m->new_allocated, &next_perm) ||
+        next_perm > MAX_PERM_ALLOCATED) {
+      SAFECPP_TRAP("brotli memory manager perm_allocated overflow");
+    }
+#else
     BROTLI_DCHECK(m->perm_allocated + m->new_allocated <= MAX_PERM_ALLOCATED);
+#endif
     memcpy(m->pointers + PERM_ALLOCATED_OFFSET + m->perm_allocated,
            m->pointers + NEW_ALLOCATED_OFFSET,
            sizeof(void*) * m->new_allocated);
@@ -139,7 +162,13 @@ void* BrotliAllocate(MemoryManager* m, size_t n) {
     return NULL;
   }
   if (m->new_allocated == MAX_NEW_ALLOCATED) CollectGarbagePointers(m);
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  brotli_safe::checked_at(
+      m->pointers, BROTLI_ENCODER_MEMORY_MANAGER_SLOTS,
+      NEW_ALLOCATED_OFFSET + (m->new_allocated++)) = result;
+#else
   m->pointers[NEW_ALLOCATED_OFFSET + (m->new_allocated++)] = result;
+#endif
   return result;
 }
 
@@ -147,7 +176,13 @@ void BrotliFree(MemoryManager* m, void* p) {
   if (!p) return;
   m->free_func(m->opaque, p);
   if (m->new_freed == MAX_NEW_FREED) CollectGarbagePointers(m);
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  brotli_safe::checked_at(
+      m->pointers, BROTLI_ENCODER_MEMORY_MANAGER_SLOTS,
+      NEW_FREED_OFFSET + (m->new_freed++)) = p;
+#else
   m->pointers[NEW_FREED_OFFSET + (m->new_freed++)] = p;
+#endif
 }
 
 void BrotliWipeOutMemoryManager(MemoryManager* m) {

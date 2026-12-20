@@ -8,7 +8,30 @@ cmake_minimum_required(VERSION 3.15)
 # This policy is set because we can't provide "VERSION" in "project" command.
 # Use `cmake --help-policy CMP0048` for more information.
 cmake_policy(SET CMP0048 NEW)
-project(brotli C)
+project(brotli C CXX)
+
+option(BROTLI_SAFECPP "Compile core codec as freestanding C++23 with rutlang-ai/safecpp" ON)
+set(BROTLI_SAFECPP_DIR "" CACHE PATH "Optional local path to rutlang-ai/safecpp checkout")
+
+if (BROTLI_SAFECPP)
+  set(CMAKE_CXX_STANDARD 23)
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
+  set(CMAKE_CXX_EXTENSIONS OFF)
+  if (BROTLI_SAFECPP_DIR)
+    set(_BROTLI_SAFECPP_INCLUDE_DIR "${BROTLI_SAFECPP_DIR}/include")
+  else()
+    include(FetchContent)
+    FetchContent_Declare(
+      safecpp
+      GIT_REPOSITORY https://github.com/rutlang-ai/safecpp.git
+      GIT_TAG be3746c77ef8bbf857ed1e51268f0dd2df93d622
+      GIT_SHALLOW TRUE)
+    set(SAFECPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(SAFECPP_BUILD_CLANG_PLUGIN OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(safecpp)
+    set(_BROTLI_SAFECPP_INCLUDE_DIR "${safecpp_SOURCE_DIR}/include")
+  endif()
+endif()
 
 if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   message(STATUS "Setting build type to Release as none was specified")
@@ -129,9 +152,40 @@ file(GLOB_RECURSE BROTLI_COMMON_SOURCES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} c/c
 file(GLOB_RECURSE BROTLI_DEC_SOURCES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} c/dec/*.c)
 file(GLOB_RECURSE BROTLI_ENC_SOURCES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} c/enc/*.c)
 
+if (BROTLI_SAFECPP)
+  set(BROTLI_CORE_SAFECPP_SOURCES
+    c/common/platform.c
+    c/common/transform.c
+    c/enc/memory.c
+    c/enc/encode.c
+    c/enc/compress_fragment.c
+    c/enc/compress_fragment_two_pass.c
+    c/enc/brotli_bit_stream.c
+    c/enc/entropy_encode.c
+    c/dec/bit_reader.c
+    c/dec/huffman.c
+    c/dec/state.c
+    c/dec/decode.c
+  )
+  set_source_files_properties(
+    ${BROTLI_CORE_SAFECPP_SOURCES}
+    PROPERTIES
+      LANGUAGE CXX
+      COMPILE_OPTIONS "-fno-exceptions;-fno-rtti;-fno-unwind-tables;-fno-asynchronous-unwind-tables;-Wno-deprecated"
+  )
+endif()
+
 add_library(brotlicommon ${BROTLI_COMMON_SOURCES})
 add_library(brotlidec ${BROTLI_DEC_SOURCES})
 add_library(brotlienc ${BROTLI_ENC_SOURCES})
+
+if (BROTLI_SAFECPP)
+  foreach(lib brotlicommon brotlidec brotlienc)
+    target_include_directories(${lib} PRIVATE $<BUILD_INTERFACE:${_BROTLI_SAFECPP_INCLUDE_DIR}>)
+    target_compile_definitions(${lib} PRIVATE BROTLI_USE_SAFECPP=1)
+    set_target_properties(${lib} PROPERTIES LINKER_LANGUAGE C)
+  endforeach()
+endif()
 
 if (BROTLI_BUILD_FOR_PACKAGE)
   add_library(brotlicommon-static STATIC ${BROTLI_COMMON_SOURCES})

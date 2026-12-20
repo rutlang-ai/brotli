@@ -5,6 +5,7 @@
 */
 
 #include "platform.h"
+#include "safecpp_brotli.h"
 #include "transform.h"
 
 #if defined(__cplusplus) || defined(c_plusplus)
@@ -237,6 +238,12 @@ static int Shift(uint8_t* word, int word_len, uint16_t parameter) {
 
 int BrotliTransformDictionaryWord(uint8_t* dst, const uint8_t* word, int len,
     const BrotliTransforms* transforms, int transform_idx) {
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  if (!dst || !word || !transforms || len < 0 || transform_idx < 0 ||
+      static_cast<uint32_t>(transform_idx) >= transforms->num_transforms) {
+    SAFECPP_TRAP("brotli invalid dictionary transform arguments");
+  }
+#endif
   int idx = 0;
   const uint8_t* prefix = BROTLI_TRANSFORM_PREFIX(transforms, transform_idx);
   uint8_t type = BROTLI_TRANSFORM_TYPE(transforms, transform_idx);

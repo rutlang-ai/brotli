@@ -554,11 +554,17 @@ static BROTLI_INLINE uint32_t BrotliBsr32Msvc(uint32_t x) {
 #define BROTLI_BSR32 BrotliBsr32Msvc
 #endif /* __builtin_clz */
 
+#if defined(__cplusplus) || defined(c_plusplus)
+extern "C" {
+#endif
 /* Default brotli_alloc_func */
 BROTLI_COMMON_API void* BrotliDefaultAllocFunc(void* opaque, size_t size);
 
 /* Default brotli_free_func */
 BROTLI_COMMON_API void BrotliDefaultFreeFunc(void* opaque, void* address);
+#if defined(__cplusplus) || defined(c_plusplus)
+}  /* extern "C" */
+#endif
 
 /* Circular logical rotates. */
 static BROTLI_INLINE uint16_t BrotliRotateRight16(uint16_t const value,

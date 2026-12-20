@@ -10,6 +10,7 @@
 #define BROTLI_ENC_MEMORY_H_
 
 #include "../common/platform.h"
+#include "../common/safecpp_brotli.h"
 
 #if defined(__cplusplus) || defined(c_plusplus)
 extern "C" {
@@ -48,8 +49,14 @@ BROTLI_INTERNAL void BrotliInitMemoryManager(
     void* opaque);
 
 BROTLI_INTERNAL void* BrotliAllocate(MemoryManager* m, size_t n);
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+BROTLI_INTERNAL void* BrotliAllocateArray(MemoryManager* m, size_t count, size_t elem_size);
+#define BROTLI_ALLOC(M, T, N) \
+  ((N) > 0 ? ((T*)BrotliAllocateArray((M), (size_t)(N), sizeof(T))) : NULL)
+#else
 #define BROTLI_ALLOC(M, T, N)                               \
   ((N) > 0 ? ((T*)BrotliAllocate((M), (N) * sizeof(T))) : NULL)
+#endif
 
 BROTLI_INTERNAL void BrotliFree(MemoryManager* m, void* p);
 #define BROTLI_FREE(M, P) { \
@@ -85,6 +92,36 @@ A: array
 C: capacity
 R: requested size
 */
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+#define BROTLI_ENSURE_CAPACITY(M, T, A, C, R) {                      \
+  if (C < (R)) {                                                     \
+    size_t _new_size = (C == 0) ? (R) : C;                           \
+    T* new_array = NULL;                                             \
+    bool _cap_ok = true;                                             \
+    while (_new_size < (R)) {                                        \
+      size_t _doubled = 0;                                           \
+      if (!brotli_safe::checked_mul_size(_new_size, 2u, &_doubled)) {\
+        _cap_ok = false;                                             \
+        break;                                                       \
+      }                                                              \
+      _new_size = _doubled;                                          \
+    }                                                                \
+    if (_cap_ok) {                                                   \
+      new_array = BROTLI_ALLOC((M), T, _new_size);                   \
+      size_t _copy_bytes = 0;                                        \
+      if (!BROTLI_IS_OOM(M) && !BROTLI_IS_NULL(new_array) && C != 0 &&\
+          brotli_safe::checked_mul_size(C, sizeof(T), &_copy_bytes)) {\
+        memcpy(new_array, A, _copy_bytes);                           \
+      }                                                              \
+    } else {                                                         \
+      (void)BrotliAllocateArray((M), (size_t)-1, 2u);                \
+    }                                                                \
+    BROTLI_FREE((M), A);                                             \
+    A = new_array;                                                   \
+    C = _cap_ok ? _new_size : 0;                                     \
+  }                                                                  \
+}
+#else
 #define BROTLI_ENSURE_CAPACITY(M, T, A, C, R) {                    \
   if (C < (R)) {                                                   \
     size_t _new_size = (C == 0) ? (R) : C;                         \
@@ -98,6 +135,7 @@ R: requested size
     C = _new_size;                                                 \
   }                                                                \
 }
+#endif
 
 /*
 Appends value and dynamically grows array capacity when needed

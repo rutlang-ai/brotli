@@ -10,6 +10,7 @@
 
 #include "../common/constants.h"
 #include "../common/platform.h"
+#include "../common/safecpp_brotli.h"
 
 #if defined(__cplusplus) || defined(c_plusplus)
 extern "C" {
@@ -189,6 +190,17 @@ uint32_t BrotliBuildHuffmanTable(HuffmanCode* root_table,
   BROTLI_DCHECK(root_bits <= BROTLI_REVERSE_BITS_MAX);
   BROTLI_DCHECK(BROTLI_HUFFMAN_MAX_CODE_LENGTH - root_bits <=
                 BROTLI_REVERSE_BITS_MAX);
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  {
+    brotli_safe::RootBits bounded_root;
+    if (!bounded_root.try_set(root_bits) ||
+        bounded_root.value() > BROTLI_REVERSE_BITS_MAX ||
+        (BROTLI_HUFFMAN_MAX_CODE_LENGTH - bounded_root.value()) >
+            BROTLI_REVERSE_BITS_MAX) {
+      SAFECPP_TRAP("brotli invalid Huffman root_bits");
+    }
+  }
+#endif
 
   while (symbol_lists[max_length] == 0xFFFF) max_length--;
   max_length += BROTLI_HUFFMAN_MAX_CODE_LENGTH + 1;
@@ -238,7 +250,20 @@ uint32_t BrotliBuildHuffmanTable(HuffmanCode* root_table,
         table += table_size;
         table_bits = NextTableBitSize(count, len, root_bits);
         table_size = 1 << table_bits;
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+        {
+          size_t next_total = 0;
+          if (table_bits < 0 || table_bits > BROTLI_REVERSE_BITS_MAX ||
+              !brotli_safe::checked_add_size(
+                  static_cast<size_t>(total_size),
+                  static_cast<size_t>(table_size), &next_total)) {
+            SAFECPP_TRAP("brotli Huffman table size overflow");
+          }
+          total_size = static_cast<int>(next_total);
+        }
+#else
         total_size += table_size;
+#endif
         sub_key = BrotliReverseBits(key);
         key += key_step;
         root_table[sub_key] = ConstructHuffmanCode(
@@ -262,6 +287,14 @@ uint32_t BrotliBuildSimpleHuffmanTable(HuffmanCode* table,
                                        int root_bits,
                                        uint16_t* val,
                                        uint32_t num_symbols) {
+#if defined(__cplusplus) && defined(BROTLI_USE_SAFECPP)
+  {
+    brotli_safe::RootBits bounded_root;
+    if (!table || !val || !bounded_root.try_set(root_bits) || num_symbols > 4u) {
+      SAFECPP_TRAP("brotli invalid simple Huffman table parameters");
+    }
+  }
+#endif
   uint32_t table_size = 1;
   const uint32_t goal_size = 1U << root_bits;
   switch (num_symbols) {
