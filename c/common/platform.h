@@ -318,22 +318,22 @@ static BROTLI_INLINE void BrotliUnalignedWrite64(void* p, uint64_t v) {
 #else  /* not BROTLI_USE_PACKED_FOR_UNALIGNED */
 
 static BROTLI_INLINE uint16_t BrotliUnalignedRead16(const void* p) {
-  uint16_t t;
+  uint16_t t = 0;
   memcpy(&t, p, sizeof t);
   return t;
 }
 static BROTLI_INLINE uint32_t BrotliUnalignedRead32(const void* p) {
-  uint32_t t;
+  uint32_t t = 0;
   memcpy(&t, p, sizeof t);
   return t;
 }
 static BROTLI_INLINE uint64_t BrotliUnalignedRead64(const void* p) {
-  uint64_t t;
+  uint64_t t = 0;
   memcpy(&t, p, sizeof t);
   return t;
 }
 static BROTLI_INLINE size_t BrotliUnalignedReadSizeT(const void* p) {
-  size_t t;
+  size_t t = 0;
   memcpy(&t, p, sizeof t);
   return t;
 }
@@ -432,7 +432,7 @@ static BROTLI_INLINE void BROTLI_UNALIGNED_STORE64LE(void* p, uint64_t v) {
 #endif  /* BROTLI_LITTLE_ENDIAN */
 
 static BROTLI_INLINE void* BROTLI_UNALIGNED_LOAD_PTR(const void* p) {
-  void* v;
+  void* v = NULL;
   memcpy(&v, p, sizeof(void*));
   return v;
 }

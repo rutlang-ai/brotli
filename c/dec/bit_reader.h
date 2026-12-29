@@ -285,13 +285,13 @@ static BROTLI_INLINE brotli_reg_t BrotliReadBits24(
     BrotliBitReader* const br, brotli_reg_t n_bits) {
   BROTLI_DCHECK(n_bits <= 24);
   if (BROTLI_64_BITS || (n_bits <= 16)) {
-    brotli_reg_t val;
+    brotli_reg_t val = 0;
     BrotliFillBitWindow(br, n_bits);
     BrotliTakeBits(br, n_bits, &val);
     return val;
   } else {
-    brotli_reg_t low_val;
-    brotli_reg_t high_val;
+    brotli_reg_t low_val = 0;
+    brotli_reg_t high_val = 0;
     BrotliFillBitWindow(br, 16);
     BrotliTakeBits(br, 16, &low_val);
     BrotliFillBitWindow(br, 8);
@@ -305,13 +305,13 @@ static BROTLI_INLINE brotli_reg_t BrotliReadBits32(
     BrotliBitReader* const br, brotli_reg_t n_bits) {
   BROTLI_DCHECK(n_bits <= 32);
   if (BROTLI_64_BITS || (n_bits <= 16)) {
-    brotli_reg_t val;
+    brotli_reg_t val = 0;
     BrotliFillBitWindow(br, n_bits);
     BrotliTakeBits(br, n_bits, &val);
     return val;
   } else {
-    brotli_reg_t low_val;
-    brotli_reg_t high_val;
+    brotli_reg_t low_val = 0;
+    brotli_reg_t high_val = 0;
     BrotliFillBitWindow(br, 16);
     BrotliTakeBits(br, 16, &low_val);
     BrotliFillBitWindow(br, 16);

@@ -1025,7 +1025,7 @@ static BROTLI_BOOL EncodeData(
   if (fast_compress) {
     uint8_t* storage;
     size_t storage_ix = s->last_bytes_bits_;
-    size_t table_size;
+    size_t table_size = 0;
     int* table;
 
     storage = GetBrotliStorage(s, 2 * bytes + 503);
@@ -1478,7 +1478,7 @@ static BROTLI_BOOL BrotliEncoderCompressStreamFast(
       BROTLI_BOOL inplace = BROTLI_TRUE;
       uint8_t* storage = NULL;
       size_t storage_ix = s->last_bytes_bits_;
-      size_t table_size;
+      size_t table_size = 0;
       int* table;
 
       if (force_flush && block_size == 0) {
@@ -1950,8 +1950,12 @@ size_t BROTLI_COLD BrotliEncoderEstimatePeakMemoryUsage(int quality, int lgwin,
             histogram_size);
   }
 }
-size_t BROTLI_COLD BrotliEncoderGetPreparedDictionarySize(
-    const BrotliEncoderPreparedDictionary* prepared_dictionary) {
+static size_t BROTLI_COLD BrotliEncoderGetPreparedDictionarySizeBounded(
+    const BrotliEncoderPreparedDictionary* prepared_dictionary,
+    int depth) {
+  if (depth >= 8 || !prepared_dictionary) {
+    return 0;
+  }
   /* First field of dictionary structs */
   const BrotliEncoderPreparedDictionary* prepared = prepared_dictionary;
   uint32_t magic = *((const uint32_t*)prepared);
@@ -1989,9 +1993,10 @@ size_t BROTLI_COLD BrotliEncoderGetPreparedDictionarySize(
     size_t num_instances;
     const BrotliEncoderDictionary* instances;
     for (i = 0; i < compound->num_prepared_instances_; i++) {
-      size_t size = BrotliEncoderGetPreparedDictionarySize(
+      size_t size = BrotliEncoderGetPreparedDictionarySizeBounded(
           (const BrotliEncoderPreparedDictionary*)
-          compound->prepared_instances_[i]);
+          compound->prepared_instances_[i],
+          depth + 1);
       if (!size) return 0;  /* error */
       result += size;
     }
@@ -2030,6 +2035,11 @@ size_t BROTLI_COLD BrotliEncoderGetPreparedDictionarySize(
     return result + overhead;
   }
   return 0;  /* error */
+}
+
+size_t BROTLI_COLD BrotliEncoderGetPreparedDictionarySize(
+    const BrotliEncoderPreparedDictionary* prepared_dictionary) {
+  return BrotliEncoderGetPreparedDictionarySizeBounded(prepared_dictionary, 0);
 }
 
 #if defined(BROTLI_TEST)

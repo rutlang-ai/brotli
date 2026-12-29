@@ -24,7 +24,7 @@ if (BROTLI_SAFECPP)
     FetchContent_Declare(
       safecpp
       GIT_REPOSITORY https://github.com/rutlang-ai/safecpp.git
-      GIT_TAG be3746c77ef8bbf857ed1e51268f0dd2df93d622
+      GIT_TAG a5261b430a15f6ca2bd5f40cba48eeeac6e2e8b2
       GIT_SHALLOW TRUE)
     set(SAFECPP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(SAFECPP_BUILD_CLANG_PLUGIN OFF CACHE BOOL "" FORCE)

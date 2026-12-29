@@ -21,8 +21,8 @@ static BROTLI_INLINE uint64_t GetMatchingTagMask(
   const __m128i comparison_mask = _mm_set1_epi8((char)tag);
   size_t i;
   for (i = 0; i < chunk_count && i < 4; i++) {
-    const __m128i chunk =
-        _mm_loadu_si128((const __m128i*)(const void*)(tag_bucket + 16 * i));
+    __m128i chunk = _mm_setzero_si128();
+    memcpy(&chunk, tag_bucket + 16 * i, sizeof(chunk));
     const __m128i equal_mask = _mm_cmpeq_epi8(chunk, comparison_mask);
     matches |= (uint64_t)_mm_movemask_epi8(equal_mask) << 16 * i;
   }
