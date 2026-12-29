@@ -121,9 +121,9 @@ static void StoreCompressedMetaBlockHeader(BROTLI_BOOL is_final_block,
                                            size_t length,
                                            size_t* storage_ix,
                                            uint8_t* storage) {
-  uint64_t lenbits;
-  size_t nlenbits;
-  uint64_t nibblesbits;
+  uint64_t lenbits = 0;
+  size_t nlenbits = 0;
+  uint64_t nibblesbits = 0;
 
   /* Write ISLAST bit. */
   BrotliWriteBits(1, (uint64_t)is_final_block, storage_ix, storage);
@@ -148,9 +148,9 @@ static void StoreCompressedMetaBlockHeader(BROTLI_BOOL is_final_block,
 static void BrotliStoreUncompressedMetaBlockHeader(size_t length,
                                                    size_t* storage_ix,
                                                    uint8_t* storage) {
-  uint64_t lenbits;
-  size_t nlenbits;
-  uint64_t nibblesbits;
+  uint64_t lenbits = 0;
+  size_t nlenbits = 0;
+  uint64_t nibblesbits = 0;
 
   /* Write ISLAST bit.
      Uncompressed block cannot be the last one, so set to 0. */
@@ -450,7 +450,7 @@ void BrotliBuildAndStoreHuffmanTreeFast(HuffmanTree* tree,
       }
       {
         const int n = (int)(node - tree);
-        HuffmanTree sentinel;
+        HuffmanTree sentinel = {};
         int i = 0;      /* Points to the next leaf node. */
         int j = n + 1;  /* Points to the next non-leaf node. */
         int k;
@@ -741,9 +741,9 @@ static BROTLI_INLINE void StoreBlockSwitch(BlockSplitCode* code,
                                            size_t* storage_ix,
                                            uint8_t* storage) {
   size_t typecode = NextBlockTypeCode(&code->type_code_calculator, block_type);
-  size_t lencode;
-  uint32_t len_nextra;
-  uint32_t len_extra;
+  size_t lencode = 0;
+  uint32_t len_nextra = 0;
+  uint32_t len_extra = 0;
   if (!is_first_block) {
     BrotliWriteBits(code->type_depths[typecode], code->type_bits[typecode],
                     storage_ix, storage);

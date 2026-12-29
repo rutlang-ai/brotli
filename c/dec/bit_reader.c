@@ -57,8 +57,8 @@ BROTLI_BOOL BrotliWarmupBitReader(BrotliBitReader* const br) {
 
 BROTLI_BOOL BrotliSafeReadBits32Slow(BrotliBitReader* const br,
     brotli_reg_t n_bits, brotli_reg_t* val) {
-  brotli_reg_t low_val;
-  brotli_reg_t high_val;
+  brotli_reg_t low_val = 0;
+  brotli_reg_t high_val = 0;
   BrotliBitReaderState memento;
   BROTLI_DCHECK(n_bits <= 32);
   BROTLI_DCHECK(n_bits > 24);

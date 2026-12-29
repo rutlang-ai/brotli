@@ -71,7 +71,7 @@ void BrotliCreateHuffmanTree(const uint32_t* data,
                              HuffmanTree* tree,
                              uint8_t* depth) {
   uint32_t count_limit;
-  HuffmanTree sentinel;
+  HuffmanTree sentinel = {};
   InitHuffmanTree(&sentinel, BROTLI_UINT32_MAX, -1, -1);
   /* For block sizes below 64 kB, we never need to do a second iteration
      of this loop. Probably all of our block sizes will be smaller than

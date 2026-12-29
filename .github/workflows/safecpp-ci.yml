@@ -1,0 +1,84 @@
+name: SafeCpp CI
+
+on:
+  pull_request:
+    branches: [safecpp]
+  push:
+    branches: [safecpp]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safecpp-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  safecpp:
+    name: Build, test & safecpp check (Clang 23)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Checkout safecpp
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: rutlang-ai/safecpp
+          ref: a5261b430a15f6ca2bd5f40cba48eeeac6e2e8b2
+          path: .safecpp
+          persist-credentials: false
+
+      - name: Install Clang 23 and LLVM 23
+        run: |
+          key="$RUNNER_TEMP/llvm.asc"
+          curl -fsSL --retry 3 https://apt.llvm.org/llvm-snapshot.gpg.key -o "$key"
+          fingerprint=$(gpg --show-keys --with-colons "$key" | awk -F: '$1 == "fpr" {print $10; exit}')
+          test "$fingerprint" = 6084F3CF814B57C1CF12EFD515CF4D18AF4F7421
+          sudo install -m 0644 "$key" /etc/apt/keyrings/llvm.asc
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" |
+            sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            clang-23 llvm-23-dev libclang-23-dev libclang-cpp23-dev ninja-build
+
+      - name: Build safecpp Clang plugin
+        run: |
+          cmake -S .safecpp -B .safecpp/build-plugin -G Ninja \
+            -DCMAKE_C_COMPILER=clang-23 -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DLLVM_DIR=/usr/lib/llvm-23/lib/cmake/llvm \
+            -DClang_DIR=/usr/lib/llvm-23/lib/cmake/clang \
+            -DSAFECPP_BUILD_CLANG_PLUGIN=ON -DSAFECPP_BUILD_TESTS=OFF
+          cmake --build .safecpp/build-plugin --target safecpp_clang_plugin -j "$(nproc)"
+
+      - name: Build, test & verify zero C++ runtime deps
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_C_COMPILER=clang-23 -DCMAKE_CXX_COMPILER=clang++-23 \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DBROTLI_SAFECPP_DIR="$PWD/.safecpp" \
+            -DBUILD_SHARED_LIBS=OFF -DBROTLI_DISABLE_TESTS=OFF
+          cmake --build build -j "$(nproc)"
+          ctest --test-dir build --output-on-failure
+          if nm -u build/libbrotlicommon.a build/libbrotlienc.a build/libbrotlidec.a | grep -E '_Z|__cxa|__gxx'; then
+            echo "Unexpected C++ runtime symbols in brotli static libs" >&2
+            exit 1
+          fi
+
+      - name: Run safecpp check
+        run: |
+          .safecpp/scripts/safecpp check \
+            -p build \
+            --clang clang++-23 \
+            --plugin .safecpp/build-plugin/safecpp_plugin.so \
+            --checks cfg,borrow,allocator,init,reset,lifetime,shard,sensitive,cstring,crypto,stack \
+            -j "$(nproc)" \
+            c/common/platform.c c/common/transform.c \
+            c/dec/bit_reader.c c/dec/huffman.c c/dec/state.c \
+            c/enc/brotli_bit_stream.c c/enc/compress_fragment.c \
+            c/enc/compress_fragment_two_pass.c c/enc/encode.c \
+            c/enc/entropy_encode.c c/enc/memory.c
